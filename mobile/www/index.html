@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>tkpos_web - Configurar Servidor</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #2c3e50; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .card { background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.3); padding: 28px 24px; width: 100%; max-width: 360px; text-align: center; }
+        h1 { font-size: 22px; color: #2c3e50; margin-bottom: 4px; }
+        .subtitle { color: #6c757d; font-size: 13px; margin-bottom: 20px; }
+        .input-group { display: flex; gap: 0; margin-bottom: 12px; }
+        .input-group input { flex: 1; padding: 14px 12px; font-size: 16px; border: 2px solid #dee2e6; border-radius: 8px 0 0 8px; outline: none; text-align: center; }
+        .input-group input:focus { border-color: #0d6efd; }
+        .input-group button { padding: 14px 16px; background: #0d6efd; color: #fff; font-size: 15px; border: none; border-radius: 0 8px 8px 0; cursor: pointer; font-weight: bold; }
+        .input-group button:hover { background: #0b5ed7; }
+        .btn-secondary { padding: 12px 20px; background: #198754; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; width: 100%; margin-top: 4px; }
+        .btn-secondary:hover { background: #157347; }
+        .btn-outline { padding: 10px 16px; background: transparent; color: #6c757d; border: 1px solid #dee2e6; border-radius: 8px; cursor: pointer; font-size: 13px; width: 100%; margin-top: 8px; }
+        .error { color: #dc3545; font-size: 13px; margin-top: 8px; display: none; }
+        .info { font-size: 12px; color: #6c757d; margin-top: 16px; background: #e9ecef; padding: 12px; border-radius: 8px; line-height: 1.5; }
+        .saved-ip { margin-top: 12px; font-size: 13px; color: #198754; display: none; }
+        .nav-icon { font-size: 2.5rem; color: #2c3e50; margin-bottom: 8px; display: block; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <span class="nav-icon">🛒</span>
+        <h1>tkpos_web</h1>
+        <p class="subtitle">Punto de Venta</p>
+        <div class="input-group">
+            <input type="text" id="server-ip" placeholder="IP:8000" autocomplete="off">
+            <button onclick="conectar()">Conectar</button>
+        </div>
+        <button class="btn-secondary" onclick="reconectar()">Reconectar</button>
+        <button class="btn-outline" onclick="conectarServidorGuardado()">Reconectar al servidor guardado</button>
+        <div class="error" id="error">Ingrese una dirección válida</div>
+        <div class="saved-ip" id="saved-ip"></div>
+        <div class="info">Ej: <b>192.168.1.100:8000</b><br>o <b>sitio.serveousercontent.com</b></div>
+    </div>
+    <script>
+        const STORAGE_KEY = 'tkpos_server_url';
+
+        function getServerUrl() {
+            return localStorage.getItem(STORAGE_KEY);
+        }
+
+        function guardarYConectar(url) {
+            localStorage.setItem(STORAGE_KEY, url);
+            const protocolo = url.includes('serveousercontent.com') || url.includes('localhost.run') ? 'https://' : 'http://';
+            window.location.href = protocolo + url + '/login/';
+        }
+
+        function conectar() {
+            let input = document.getElementById('server-ip').value.trim();
+            const error = document.getElementById('error');
+            if (!input || input.length < 3) {
+                error.style.display = 'block';
+                return;
+            }
+            input = input.replace(/^https?:\/\//, '');
+            error.style.display = 'none';
+            guardarYConectar(input);
+        }
+
+        function reconectar() {
+            localStorage.removeItem(STORAGE_KEY);
+            document.getElementById('saved-ip').style.display = 'none';
+            document.getElementById('server-ip').value = '';
+        }
+
+        function conectarServidorGuardado() {
+            const saved = getServerUrl();
+            if (saved) guardarYConectar(saved);
+        }
+
+        const saved = getServerUrl();
+        if (saved) {
+            document.getElementById('saved-ip').textContent = 'Conectando a ' + saved + '...';
+            document.getElementById('saved-ip').style.display = 'block';
+            document.getElementById('server-ip').value = saved;
+            setTimeout(() => {
+                const protocolo = saved.includes('serveousercontent.com') || saved.includes('localhost.run') ? 'https://' : 'http://';
+                window.location.href = protocolo + saved + '/login/';
+            }, 500);
+        }
+
+        document.getElementById('server-ip').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') conectar();
+        });
+    </script>
+</body>
+</html>

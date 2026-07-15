@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nueva Compra - tkpos_web</title>
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/bootstrap-icons.css">
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { background-color: #f8f9fa; display: flex; flex-direction: column; }
+        .navbar-custom { background-color: #2c3e50; }
+        .navbar-custom .navbar-brand, .navbar-custom .nav-link { color: #fff; }
+        .navbar-custom .nav-link:hover { color: #1abc9c; }
+    </style>
+</head>
+<body>
+{% include 'sales/navbar.html' %}
+
+    <div class="container-fluid px-4 d-flex flex-column flex-grow-1" style="min-height: 0;">
+        <h4 class="my-3 flex-shrink-0"><i class="bi bi-truck"></i> Registrar Compra Masiva</h4>
+
+        <form method="post" id="form-compra">
+            {% csrf_token %}
+            <input type="hidden" name="items_json" id="items-json">
+
+            <div class="row g-3 mb-3 flex-shrink-0">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Proveedor</label>
+                    <input type="text" name="proveedor_nombre" class="form-control" placeholder="Nombre del proveedor" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Nota (opcional)</label>
+                    <textarea name="nota" class="form-control" rows="1" placeholder="N° de factura o referencia..."></textarea>
+                </div>
+            </div>
+
+            <div class="row g-3 flex-shrink-0 mb-2">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                        <input type="text" id="buscador-producto" class="form-control" placeholder="Buscar producto...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <input type="number" id="input-cantidad" class="form-control" placeholder="Cantidad" step="any">
+                </div>
+                <div class="col-md-2">
+                    <input type="number" id="input-costo" class="form-control" placeholder="Costo USD" step="0.01">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-primary w-100" id="btn-agregar-item"><i class="bi bi-plus-lg"></i> Agregar</button>
+                </div>
+            </div>
+
+            <div class="card shadow-sm flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-bold"><i class="bi bi-cart3"></i> Productos a comprar</span>
+                    <span class="badge bg-info" id="contador-items">0 item(s)</span>
+                </div>
+                <div class="card-body p-0 overflow-auto" style="min-height: 0;">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light" style="position: sticky; top: 0;">
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width: 100px;">Cantidad</th>
+                                <th style="width: 120px;">Costo Unit.</th>
+                                <th style="width: 120px;">Subtotal</th>
+                                <th style="width: 40px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-items">
+                            <tr id="vacio-msg">
+                                <td colspan="5" class="text-center text-muted py-4 small">Agregue productos a la compra</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-bold">Total USD:</span>
+                    <span class="fw-bold text-primary fs-5" id="total-costo">$0.00</span>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 my-3 flex-shrink-0">
+                <button type="submit" class="btn btn-success" id="btn-guardar"><i class="bi bi-check-lg"></i> Guardar Compra</button>
+                <a href="{% url 'purchases:compra_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+
+<script>
+    const productos = [
+        {% for p in productos %}
+        { id: "{{ p.id }}", nombre: "{{ p.nombre|escapejs }}", unidad: "{{ p.tipo_unidad }}" }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+    const buscador = document.getElementById('buscador-producto');
+    const inputCantidad = document.getElementById('input-cantidad');
+    const inputCosto = document.getElementById('input-costo');
+    const btnAgregar = document.getElementById('btn-agregar-item');
+    const tablaItems = document.getElementById('tabla-items');
+    const contadorItems = document.getElementById('contador-items');
+    const totalCosto = document.getElementById('total-costo');
+    const inputItemsJson = document.getElementById('items-json');
+    const btnGuardar = document.getElementById('btn-guardar');
+
+    let carrito = [];
+    let productoSeleccionado = null;
+    let resultadosDiv = null;
+
+    // crear resultados dropdown
+    const resultados = document.createElement('div');
+    resultados.className = 'list-group position-absolute w-100 shadow-sm';
+    resultados.style.cssText = 'z-index: 1050; max-height: 200px; overflow-y: auto; display: none;';
+    buscador.parentNode.style.position = 'relative';
+    buscador.parentNode.appendChild(resultados);
+
+    buscador.addEventListener('input', function() {
+        const termino = this.value.toLowerCase().trim();
+        if (!termino) { resultados.style.display = 'none'; return; }
+        const matches = productos.filter(p => p.nombre.toLowerCase().includes(termino));
+        if (matches.length === 0) { resultados.style.display = 'none'; return; }
+        resultados.innerHTML = matches.map(p =>
+            `<button type="button" class="list-group-item list-group-item-action py-1 small" data-id="${p.id}" data-nombre="${p.nombre}" data-unidad="${p.unidad}">${p.nombre}</button>`
+        ).join('');
+        resultados.style.display = 'block';
+    });
+
+    resultados.addEventListener('click', function(e) {
+        const btn = e.target.closest('.list-group-item');
+        if (!btn) return;
+        productoSeleccionado = { id: btn.dataset.id, nombre: btn.dataset.nombre, unidad: btn.dataset.unidad };
+        buscador.value = btn.dataset.nombre;
+        resultados.style.display = 'none';
+        inputCantidad.focus();
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.position-relative')) resultados.style.display = 'none';
+    });
+
+    function agregarItem() {
+        if (!productoSeleccionado) { alert('Seleccione un producto de la lista.'); return; }
+        const cantidad = parseFloat(inputCantidad.value);
+        const costo = parseFloat(inputCosto.value);
+        if (!cantidad || cantidad <= 0) { alert('Ingrese una cantidad válida.'); inputCantidad.focus(); return; }
+        if (!costo || costo <= 0) { alert('Ingrese un costo válido.'); inputCosto.focus(); return; }
+
+        carrito.push({ producto_id: productoSeleccionado.id, nombre: productoSeleccionado.nombre, unidad: productoSeleccionado.unidad, cantidad, costo_unitario_usd: costo });
+        renderizarCarrito();
+        buscador.value = '';
+        inputCantidad.value = '';
+        inputCosto.value = '';
+        productoSeleccionado = null;
+        buscador.focus();
+    }
+
+    btnAgregar.addEventListener('click', agregarItem);
+    inputCosto.addEventListener('keypress', function(e) { if (e.key === 'Enter') agregarItem(); });
+
+    function renderizarCarrito() {
+        if (carrito.length === 0) {
+            tablaItems.innerHTML = '<tr id="vacio-msg"><td colspan="5" class="text-center text-muted py-4 small">Agregue productos a la compra</td></tr>';
+            contadorItems.innerText = '0 item(s)';
+            totalCosto.innerText = '$0.00';
+            return;
+        }
+        let html = '';
+        let total = 0;
+        carrito.forEach((item, i) => {
+            const sub = item.cantidad * item.costo_unitario_usd;
+            total += sub;
+            const cantStr = item.unidad === 'KG' ? item.cantidad.toFixed(3) : item.cantidad.toFixed(0);
+            html += `<tr>
+                <td class="text-capitalize">${item.nombre}</td>
+                <td>${cantStr}</td>
+                <td>$${item.costo_unitario_usd.toFixed(2)}</td>
+                <td>$${sub.toFixed(2)}</td>
+                <td><button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="eliminarItem(${i})"><i class="bi bi-trash"></i></button></td>
+            </tr>`;
+        });
+        tablaItems.innerHTML = html;
+        contadorItems.innerText = carrito.length + ' item(s)';
+        totalCosto.innerText = '$' + total.toFixed(2);
+    }
+
+    function eliminarItem(idx) {
+        carrito.splice(idx, 1);
+        renderizarCarrito();
+    }
+
+    document.getElementById('form-compra').addEventListener('submit', function() {
+        inputItemsJson.value = JSON.stringify(carrito.map(i => ({
+            producto_id: i.producto_id,
+            cantidad: i.cantidad,
+            costo_unitario_usd: i.costo_unitario_usd,
+        })));
+        if (carrito.length === 0) {
+            alert('Agregue al menos un producto a la compra.');
+            return false;
+        }
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sin conexión - tkpos_web</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f8f9fa; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; text-align: center; }
+        .card { background: #fff; border-radius: 16px; padding: 32px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 400px; }
+        .icon { font-size: 48px; margin-bottom: 16px; }
+        h1 { font-size: 20px; color: #2c3e50; margin: 0 0 8px 0; }
+        p { color: #666; font-size: 14px; margin: 0 0 20px 0; }
+        .btn { display: inline-block; padding: 10px 24px; background: #2c3e50; color: #fff; border-radius: 8px; text-decoration: none; font-size: 14px; }
+        .pendientes { margin-top: 16px; padding: 12px; background: #fff3cd; border-radius: 8px; font-size: 13px; color: #856404; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon">📡</div>
+        <h1>Sin conexión a internet</h1>
+        <p>Las ventas que realices se guardarán automáticamente y se sincronizarán cuando recuperes la conexión.</p>
+        <div class="pendientes" id="pendientes" style="display:none;">
+            Tienes <strong id="num-pendientes">0</strong> venta(s) pendiente(s) por sincronizar.
+        </div>
+        <br>
+        <a class="btn" href="/ventas/panel/">Intentar de nuevo</a>
+    </div>
+    <script>
+        if ('indexedDB' in window) {
+            var req = indexedDB.open('tkpos_offline', 1);
+            req.onsuccess = function() {
+                var tx = req.result.transaction('pending_sales', 'readonly');
+                var store = tx.objectStore('pending_sales');
+                var count = store.count();
+                count.onsuccess = function() {
+                    if (count.result > 0) {
+                        document.getElementById('pendientes').style.display = 'block';
+                        document.getElementById('num-pendientes').textContent = count.result;
+                    }
+                };
+            };
+        }
+    </script>
+</body>
+</html>

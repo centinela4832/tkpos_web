@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procesar Nómina - tkpos_web</title>
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/bootstrap-icons.css">
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { background-color: #f8f9fa; display: flex; flex-direction: column; }
+        .navbar-custom { background-color: #2c3e50; }
+        .navbar-custom .navbar-brand, .navbar-custom .nav-link { color: #fff; }
+        .navbar-custom .nav-link:hover { color: #1abc9c; }
+    </style>
+</head>
+<body>
+{% include 'sales/navbar.html' %}
+    <div class="bg-light border-bottom px-4 py-1 flex-shrink-0">
+        <a href="{% url 'payroll:empleado_list' %}" class="btn btn-sm btn-outline-secondary me-1"><i class="bi bi-people"></i> Empleados</a>
+        <a href="{% url 'payroll:periodo_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cash-stack"></i> Períodos</a>
+    </div>
+
+    <div class="container-fluid px-4 d-flex flex-column flex-grow-1" style="min-height: 0;">
+        <h4 class="my-3 flex-shrink-0"><i class="bi bi-cash-stack"></i> Procesar Nómina</h4>
+
+        <form id="form-nomina">
+            {% csrf_token %}
+            <div class="row g-3 mb-3 flex-shrink-0">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Inicio del Período</label>
+                    <input type="date" id="fecha-inicio" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Fin del Período</label>
+                    <input type="date" id="fecha-fin" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Fecha de Pago</label>
+                    <input type="date" id="fecha-pago" class="form-control" required>
+                </div>
+            </div>
+
+            <div class="card shadow-sm flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-bold"><i class="bi bi-list-check"></i> Empleados Activos</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btn-calcular-todos"><i class="bi bi-calculator"></i> Calcular Todos</button>
+                </div>
+                <div class="card-body p-0 overflow-auto" style="min-height: 0;">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light" style="position: sticky; top: 0;">
+                            <tr>
+                                <th style="width: 30px;"><input type="checkbox" id="check-todos" checked></th>
+                                <th>Empleado</th>
+                                <th style="width: 80px;">Días</th>
+                                <th style="width: 110px;">Salario Base</th>
+                                <th style="width: 100px;">Bonos</th>
+                                <th style="width: 100px;">Deducciones</th>
+                                <th style="width: 110px;">Total</th>
+                                <th style="width: 150px;">Nota</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-empleados">
+                            {% for e in empleados %}
+                            <tr>
+                                <td><input type="checkbox" class="check-empleado" data-id="{{ e.id }}" checked></td>
+                                <td class="text-capitalize">{{ e.nombre }}</td>
+                                <td><input type="number" class="form-control form-control-sm dias" value="30" min="0" max="31" style="width: 70px;"></td>
+                                <td>${{ e.salario_base_usd|stringformat:'.2f' }}</td>
+                                <td><input type="number" class="form-control form-control-sm bonos" value="0" step="0.01" style="width: 90px;"></td>
+                                <td><input type="number" class="form-control form-control-sm deducciones" value="0" step="0.01" style="width: 90px;"></td>
+                                <td class="total-empleado fw-bold" data-salario="{{ e.salario_base_usd }}">$0.00</td>
+                                <td><input type="text" class="form-control form-control-sm nota" placeholder="..." style="width: 130px;"></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8" class="text-center text-muted py-4">No hay empleados activos.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-bold">Total Nómina:</span>
+                    <span class="fw-bold text-primary fs-5" id="total-nomina">$0.00</span>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 my-3 flex-shrink-0">
+                <button type="submit" class="btn btn-success" id="btn-guardar"><i class="bi bi-check-lg"></i> Guardar Nómina</button>
+                <a href="{% url 'payroll:periodo_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+
+<script>
+    function recalcular() {
+        let totalNomina = 0;
+        document.querySelectorAll('#tabla-empleados tr').forEach(row => {
+            const dias = parseFloat(row.querySelector('.dias').value) || 0;
+            const bonos = parseFloat(row.querySelector('.bonos').value) || 0;
+            const deducciones = parseFloat(row.querySelector('.deducciones').value) || 0;
+            const salario = parseFloat(row.querySelector('.total-empleado').dataset.salario) || 0;
+            const total = (salario / 30) * dias + bonos - deducciones;
+            row.querySelector('.total-empleado').innerText = '$' + total.toFixed(2);
+            if (row.querySelector('.check-empleado').checked) totalNomina += total;
+        });
+        document.getElementById('total-nomina').innerText = '$' + totalNomina.toFixed(2);
+    }
+
+    document.querySelectorAll('.dias, .bonos, .deducciones, .check-empleado').forEach(el => {
+        el.addEventListener('input', recalcular);
+        el.addEventListener('change', recalcular);
+    });
+
+    document.getElementById('check-todos').addEventListener('change', function() {
+        document.querySelectorAll('.check-empleado').forEach(c => c.checked = this.checked);
+        recalcular();
+    });
+
+    document.getElementById('btn-calcular-todos').addEventListener('click', function() {
+        document.querySelectorAll('.dias').forEach(d => d.value = 30);
+        document.querySelectorAll('.bonos').forEach(b => b.value = 0);
+        document.querySelectorAll('.deducciones').forEach(d => d.value = 0);
+        recalcular();
+    });
+
+    recalcular();
+
+    document.getElementById('form-nomina').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const pagos = [];
+        document.querySelectorAll('#tabla-empleados tr').forEach(row => {
+            if (!row.querySelector('.check-empleado').checked) return;
+            const empleadoId = row.querySelector('.check-empleado').dataset.id;
+            const dias = parseFloat(row.querySelector('.dias').value) || 0;
+            const bonos = parseFloat(row.querySelector('.bonos').value) || 0;
+            const deducciones = parseFloat(row.querySelector('.deducciones').value) || 0;
+            const salario = parseFloat(row.querySelector('.total-empleado').dataset.salario) || 0;
+            const total = (salario / 30) * dias + bonos - deducciones;
+            pagos.push({
+                empleado_id: parseInt(empleadoId),
+                salario_base_usd: salario,
+                dias_trabajados: dias,
+                bonos_usd: bonos,
+                deducciones_usd: deducciones,
+                total_usd: parseFloat(total.toFixed(2)),
+                nota: row.querySelector('.nota').value || '',
+            });
+        });
+        if (pagos.length === 0) { alert('Seleccione al menos un empleado.'); return; }
+
+        const btn = document.getElementById('btn-guardar');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+
+        fetch(window.location.href, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            },
+            body: JSON.stringify({
+                fecha_inicio: document.getElementById('fecha-inicio').value,
+                fecha_fin: document.getElementById('fecha-fin').value,
+                fecha_pago: document.getElementById('fecha-pago').value,
+                pagos: pagos,
+            }),
+        }).then(res => {
+            if (res.redirected) window.location.href = res.url;
+            else alert('Error al guardar la nómina.');
+        }).catch(err => { alert('Error: ' + err); btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-lg"></i> Guardar Nómina'; });
+    });
+</script>
+</body>
+</html>

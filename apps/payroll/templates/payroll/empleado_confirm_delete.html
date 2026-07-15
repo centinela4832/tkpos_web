@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eliminar Empleado - tkpos_web</title>
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/bootstrap-icons.css">
+    <style>
+        body { background-color: #f8f9fa; }
+        .navbar-custom { background-color: #2c3e50; }
+        .navbar-custom .navbar-brand, .navbar-custom .nav-link { color: #fff; }
+    </style>
+</head>
+<body>
+{% include 'sales/navbar.html' %}
+    <div class="container">
+        <div class="card shadow-sm border-danger">
+            <div class="card-header bg-danger text-white"><h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Confirmar</h5></div>
+            <div class="card-body text-center py-5">
+                <i class="bi bi-person-x text-danger" style="font-size: 4rem;"></i>
+                <h4 class="mt-3">¿Eliminar a {{ object.nombre }}?</h4>
+                <p class="text-muted">{{ object.cedula }} - {{ object.cargo|default:"-" }}</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Eliminar</button>
+                        <a href="{% url 'payroll:empleado_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

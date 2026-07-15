@@ -1,0 +1,16 @@
+{
+  "appId": "com.tkpos.app",
+  "appName": "tkpos_web",
+  "webDir": "www",
+  "server": {
+    "hostname": "tkpos.local",
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

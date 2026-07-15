@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {
+            size: 80mm auto; /* Formato de rollo térmico continuo */
+            margin: 0;
+        }
+        body {
+            font-family: 'Courier New', Courier, monospace; /* Tipografía clásica de ticket */
+            width: 70mm;
+            margin: 0 auto;
+            padding: 5mm 0;
+            font-size: 11px;
+            color: #000;
+        }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .linea-divisoria { border-top: 1px dashed #000; margin: 5px 0; }
+        .total-destacado { font-size: 14px; font-weight: bold; }
+        .modo-captura .btn { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="text-center">
+        <h3>INVERSIONES BARLOVENTO C.A.</h3>
+        <p>RIF: J-12345678-9<br>San José de Barlovento</p>
+    </div>
+    
+    <div class="linea-divisoria"></div>
+    <p>Ticket: {{ venta.id|stringformat:".8s" }}<br>Fecha: {{ venta.fecha_hora|date:"d/m/Y H:i" }}<br>Condición: {{ venta.get_condicion_venta_display|upper }}<br>Cajero: {{ venta.turno_caja.cajero.get_full_name|default:venta.turno_caja.cajero.username }}</p>
+    {% if venta.nombre_cliente %}
+    <p>Cliente: {{ venta.nombre_cliente }}</p>
+    {% endif %}
+    <div class="linea-divisoria"></div>
+
+    {% for item in venta.ticket_snapshot %}
+    <div>
+        {{ item.nombre }}<br>
+        {% if item.unidad == 'KG' %}
+            {{ item.cantidad|floatformat:3 }} kg x ${{ item.precio_usd|floatformat:2 }}
+        {% else %}
+            {{ item.cantidad|floatformat:0 }} und x ${{ item.precio_usd|floatformat:2 }}
+        {% endif %}
+        <div class="text-right">${{ item.subtotal_usd|floatformat:2 }}</div>
+    </div>
+    {% endfor %}
+
+    <div class="linea-divisoria"></div>
+    <div class="text-right">
+        <p>TOTAL USD: <span class="total-destacado">${{ venta.total_usd|floatformat:2 }}</span></p>
+        <p>Tasa BCV: {{ venta.tasa_bcv_aplicada|floatformat:4 }} VES</p>
+        <p>Reflejo Ref. VES: <span class="total-destacado">{{ venta.total_ves|floatformat:2 }} Bs</span></p>
+    </div>
+    <div class="text-center">
+        <p>Gracias por su compra!</p>
+    </div>
+    <div class="text-center" style="margin-top: 10px;">
+        <button onclick="window.print()" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> Imprimir</button>
+        <button onclick="compartirWhatsApp()" class="btn btn-sm btn-outline-success"><i class="bi bi-whatsapp"></i> Compartir</button>
+    </div>
+
+    <script src="/static/js/html2canvas.min.js"></script>
+    <script>
+        function compartirWhatsApp() {
+            // 1) Capturar ticket como imagen
+            html2canvas(document.body, { scale: 2, useCORS: true }).then(function(canvas) {
+                canvas.toBlob(function(blob) {
+                    // 2) Compartir vía Web Share API
+                    if (navigator.share) {
+                        if (navigator.canShare) {
+                            var file = new File([blob], 'ticket.jpg', { type: 'image/jpeg' });
+                            if (navigator.canShare({ files: [file] })) {
+                                navigator.share({ files: [file], title: 'Ticket de compra' });
+                                return;
+                            }
+                        }
+                        // Fallback: compartir URL como texto
+                        navigator.share({ text: 'Ticket de compra: ' + window.location.href });
+                    } else {
+                        // Fallback: whatsapp directo con URL
+                        window.location.href = 'whatsapp://send?text=' + encodeURIComponent('Ticket de compra: ' + window.location.href);
+                    }
+                }, 'image/jpeg', 0.9);
+            }).catch(function() {
+                window.location.href = 'whatsapp://send?text=' + encodeURIComponent('Ticket de compra: ' + window.location.href);
+            });
+        }
+
+        if (window.location.search.includes('format=jpg')) {
+            document.body.classList.add('modo-captura');
+            setTimeout(function() {
+                html2canvas(document.body, { scale: 2, useCORS: true }).then(function(canvas) {
+                    const link = document.createElement('a');
+                    link.download = 'ticket_{{ venta.id|stringformat:".8s" }}.jpg';
+                    link.href = canvas.toDataURL('image/jpeg', 0.9);
+                    link.click();
+                    window.close();
+                });
+            }, 500);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<style>
+    .navbar-custom { background-color: #2c3e50; }
+    .navbar-custom .navbar-brand { color: #fff; }
+    #menu-hamburguesa {
+        display: none; position: fixed; top: 44px; left: 0; right: 0; bottom: 0;
+        background: rgba(44,62,80,0.98); z-index: 99999; flex-direction: column;
+        padding: 16px; gap: 4px; overflow-y: auto;
+    }
+    #menu-hamburguesa a {
+        color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 8px;
+        font-size: 1rem; display: block;
+    }
+    #menu-hamburguesa a:hover, #menu-hamburguesa a.active {
+        background: rgba(255,255,255,0.1);
+    }
+    .btn-hamburguesa {
+        border: 1px solid rgba(255,255,255,0.3); padding: 4px 10px;
+        background: none; cursor: pointer; border-radius: 4px;
+        font-size: 1.3rem; line-height: 1; color: #fff;
+    }
+    .nav-links-desktop a {
+        color: rgba(255,255,255,0.8); text-decoration: none; padding: 8px 10px;
+        font-size: 0.85rem; white-space: nowrap; border-radius: 6px;
+    }
+    .nav-links-desktop a:hover, .nav-links-desktop a.active {
+        color: #fff; background: rgba(255,255,255,0.1);
+    }
+</style>
+<nav class="navbar navbar-custom flex-shrink-0" style="padding:0;min-height:44px;">
+    <div class="container-fluid px-2 d-flex align-items-center justify-content-between">
+        <a class="navbar-brand py-1" href="#"><i class="bi bi-cpu-fill"></i> tkpos</a>
+        <div class="nav-links-desktop d-none d-md-flex align-items-center">
+            {% with rol=request.user.profile.rol es_admin=request.user.is_superuser es_staff=request.user.is_staff %}
+            {% if rol == 'admin' or es_admin or es_staff or rol == 'cajero' or rol == 'supervisor' %}
+            <a class="{% if '/ventas/panel/' in request.path %}active{% endif %}" href="/ventas/panel/">Ventas</a>
+            {% endif %}
+            {% if rol == 'admin' or es_admin or es_staff %}
+            <a class="{% if '/inventario/' in request.path %}active{% endif %}" href="/inventario/">Inventario</a>
+            <a class="{% if '/compras/' in request.path %}active{% endif %}" href="/compras/">Compras</a>
+            <a class="{% if '/gastos/' in request.path %}active{% endif %}" href="/gastos/">Gastos</a>
+            <a class="{% if '/cuentas/' in request.path %}active{% endif %}" href="/cuentas/">Cuentas</a>
+            <a class="{% if '/reportes/' in request.path %}active{% endif %}" href="/reportes/">Reportes</a>
+            <a class="{% if '/nomina/' in request.path %}active{% endif %}" href="/nomina/">Nómina</a>
+            <a class="{% if '/clientes/' in request.path %}active{% endif %}" href="/clientes/">Clientes</a>
+            <a class="{% if '/caja/' in request.path %}active{% endif %}" href="{% url 'sales:caja_list' %}">Caja</a>
+            {% elif rol == 'supervisor' %}
+            <a class="{% if '/compras/' in request.path %}active{% endif %}" href="/compras/">Compras</a>
+            <a class="{% if '/gastos/' in request.path %}active{% endif %}" href="/gastos/">Gastos</a>
+            <a class="{% if '/cuentas/' in request.path %}active{% endif %}" href="/cuentas/">Cuentas</a>
+            <a class="{% if '/reportes/' in request.path %}active{% endif %}" href="/reportes/">Reportes</a>
+            <a class="{% if '/caja/' in request.path %}active{% endif %}" href="{% url 'sales:caja_list' %}">Caja</a>
+            {% elif rol == 'cajero' %}
+            <a class="{% if '/clientes/' in request.path %}active{% endif %}" href="/clientes/">Clientes</a>
+            {% elif rol == 'rrhh' %}
+            <a class="{% if '/nomina/' in request.path %}active{% endif %}" href="/nomina/">Nómina</a>
+            {% endif %}
+            {% endwith %}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-white small d-none d-sm-inline"><i class="bi bi-currency-dollar text-success"></i> USD: <strong>{{ tasa_usd|floatformat:2 }}</strong></span>
+            <span class="text-white small d-none d-sm-inline me-2"><i class="bi bi-currency-euro text-primary"></i> EUR: <strong>{{ tasa_eur|floatformat:2 }}</strong></span>
+            <span class="text-white small"><i class="bi bi-person-circle"></i> {{ request.user.username }}</span>
+            <a href="/logout/" class="text-white small d-none d-md-inline" style="color:#ff6b6b !important;text-decoration:none;"><i class="bi bi-box-arrow-right"></i> Cerrar Sesión</a>
+            <button class="btn-hamburguesa d-md-none" type="button" onclick="toggleMenu()">☰</button>
+        </div>
+    </div>
+</nav>
+<div id="menu-hamburguesa">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="text-white fw-bold">Módulos</span>
+        <button class="btn-hamburguesa" type="button" onclick="toggleMenu()">✕</button>
+    </div>
+    <div class="text-white small mb-2 px-2">
+        <i class="bi bi-currency-dollar text-success"></i> USD: <strong>{{ tasa_usd|floatformat:2 }}</strong>
+        <span class="ms-3"><i class="bi bi-currency-euro text-primary"></i> EUR: <strong>{{ tasa_eur|floatformat:2 }}</strong></span>
+    </div>
+    {% with rol=request.user.profile.rol es_admin=request.user.is_superuser es_staff=request.user.is_staff %}
+    {% if rol == 'admin' or es_admin or es_staff or rol == 'cajero' %}
+    <a class="{% if '/ventas/panel/' in request.path %}active{% endif %}" href="/ventas/panel/" onclick="toggleMenu()"><i class="bi bi-cart-dash"></i> Panel de Ventas</a>
+    {% endif %}
+    {% if rol == 'admin' or es_admin or es_staff %}
+    <a class="{% if '/inventario/' in request.path %}active{% endif %}" href="/inventario/" onclick="toggleMenu()"><i class="bi bi-box-seam"></i> Inventario</a>
+    <a class="{% if '/compras/' in request.path %}active{% endif %}" href="/compras/" onclick="toggleMenu()"><i class="bi bi-truck"></i> Compras</a>
+    <a class="{% if '/gastos/' in request.path %}active{% endif %}" href="/gastos/" onclick="toggleMenu()"><i class="bi bi-wallet2"></i> Gastos</a>
+    <a class="{% if '/cuentas/' in request.path %}active{% endif %}" href="/cuentas/" onclick="toggleMenu()"><i class="bi bi-cash-coin"></i> Cuentas</a>
+    <a class="{% if '/reportes/' in request.path %}active{% endif %}" href="/reportes/" onclick="toggleMenu()"><i class="bi bi-graph-up"></i> Reportes</a>
+    <a class="{% if '/nomina/' in request.path %}active{% endif %}" href="/nomina/" onclick="toggleMenu()"><i class="bi bi-people"></i> Nómina</a>
+    <a class="{% if '/clientes/' in request.path %}active{% endif %}" href="/clientes/" onclick="toggleMenu()"><i class="bi bi-people"></i> Clientes</a>
+    <a class="{% if '/caja/' in request.path %}active{% endif %}" href="{% url 'sales:caja_list' %}" onclick="toggleMenu()"><i class="bi bi-cash-coin"></i> Control de Caja</a>
+    {% else %}
+    {% if rol == 'cajero' %}
+    <a class="{% if '/clientes/' in request.path %}active{% endif %}" href="/clientes/" onclick="toggleMenu()"><i class="bi bi-people"></i> Clientes</a>
+    {% endif %}
+    {% if rol == 'supervisor' %}
+    <a class="{% if '/compras/' in request.path %}active{% endif %}" href="/compras/" onclick="toggleMenu()"><i class="bi bi-truck"></i> Compras</a>
+    <a class="{% if '/gastos/' in request.path %}active{% endif %}" href="/gastos/" onclick="toggleMenu()"><i class="bi bi-wallet2"></i> Gastos</a>
+    <a class="{% if '/cuentas/' in request.path %}active{% endif %}" href="/cuentas/" onclick="toggleMenu()"><i class="bi bi-cash-coin"></i> Cuentas</a>
+    <a class="{% if '/reportes/' in request.path %}active{% endif %}" href="/reportes/" onclick="toggleMenu()"><i class="bi bi-graph-up"></i> Reportes</a>
+    <a class="{% if '/caja/' in request.path %}active{% endif %}" href="{% url 'sales:caja_list' %}" onclick="toggleMenu()"><i class="bi bi-cash-coin"></i> Control de Caja</a>
+    {% endif %}
+    {% if rol == 'rrhh' %}
+    <a class="{% if '/nomina/' in request.path %}active{% endif %}" href="/nomina/" onclick="toggleMenu()"><i class="bi bi-people"></i> Nómina</a>
+    {% endif %}
+    {% endif %}
+    {% endwith %}
+    <hr style="border-color:rgba(255,255,255,0.2);margin:16px 0;">
+    <a href="/logout/" onclick="toggleMenu()" style="color:#ff6b6b;"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</a>
+</div>
+<script>
+    function toggleMenu() {
+        var m = document.getElementById('menu-hamburguesa');
+        m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+    }
+</script>

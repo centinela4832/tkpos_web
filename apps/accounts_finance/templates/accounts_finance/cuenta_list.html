@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cuentas - tkpos_web</title>
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/bootstrap-icons.css">
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { background-color: #f8f9fa; display: flex; flex-direction: column; }
+        .navbar-custom { background-color: #2c3e50; }
+        .navbar-custom .navbar-brand, .navbar-custom .nav-link { color: #fff; }
+        .navbar-custom .nav-link:hover { color: #1abc9c; }
+        .badge-cobrar { background-color: #0d6efd; }
+        .badge-pagar { background-color: #dc3545; }
+        .badge-pendiente { background-color: #ffc107; color: #000; }
+        .badge-pagado { background-color: #198754; }
+        .table-wrapper { flex-grow: 1; overflow-y: auto; min-height: 0; }
+        .table-wrapper table { margin-bottom: 0; }
+        .table-wrapper thead { position: sticky; top: 0; z-index: 1; }
+    </style>
+</head>
+<body>
+{% include 'sales/navbar.html' %}
+
+    <div class="container-fluid px-4 d-flex flex-column flex-grow-1" style="min-height: 0;">
+        <div class="d-flex justify-content-between align-items-center my-3 flex-shrink-0">
+            <h4 class="mb-0"><i class="bi bi-cash-coin"></i> Cuentas <span class="badge bg-secondary fs-6 align-middle">{{ total_count }}</span></h4>
+            <div>
+                <a href="{% url 'accounts:abono_create' %}" class="btn btn-success me-2">
+                    <i class="bi bi-plus-circle"></i> Registrar Abono
+                </a>
+                <a href="{% url 'accounts:cuenta_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Nueva Cuenta
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-2 flex-shrink-0">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input type="text" id="buscador-cuenta" class="form-control" placeholder="Buscar...">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="filtro-tipo" class="form-select">
+                    <option value="">Todos los tipos</option>
+                    <option value="cobrar">Por Cobrar</option>
+                    <option value="pagar">Por Pagar</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="filtro-estado" class="form-select">
+                    <option value="">Todos los estados</option>
+                    <option value="pendiente">Pendiente</option>
+                    <option value="pagado">Pagado</option>
+                    <option value="cancelado">Cancelado</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-outline-secondary w-100" type="button" id="btn-limpiar-filtros"><i class="bi bi-x-lg"></i> Limpiar</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Referencia</th>
+                        <th>Monto</th>
+                        <th>Saldo</th>
+                        <th>Estado</th>
+                        <th>Ticket</th>
+                        <th>Abonos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cuenta in cuentas %}
+                    <tr class="cuenta-row" data-pk="{{ cuenta.pk }}" data-tipo="{{ cuenta.tipo }}" data-estado="{{ cuenta.estado }}" data-ref="{{ cuenta.cliente.nombre|default:cuenta.proveedor_nombre|default:''|lower }}">
+                        <td>{{ cuenta.fecha_creacion|date:"d/m/Y" }}</td>
+                        <td>
+                            {% if cuenta.tipo == 'cobrar' %}
+                                <span class="badge badge-cobrar">Por Cobrar</span>
+                            {% else %}
+                                <span class="badge badge-pagar">Por Pagar</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if cuenta.cliente %}
+                                <a href="{% url 'customers:cliente_edit' cuenta.cliente.pk %}">{{ cuenta.cliente.nombre }}</a>
+                            {% else %}
+                                {{ cuenta.proveedor_nombre }}
+                            {% endif %}
+                        </td>
+                        <td>${{ cuenta.monto_original|stringformat:'.2f' }}</td>
+                        <td class="fw-bold">${{ cuenta.saldo_pendiente|stringformat:'.2f' }}</td>
+                        <td>
+                            {% if cuenta.estado == 'pendiente' %}
+                                <span class="badge badge-pendiente">Pendiente</span>
+                            {% elif cuenta.estado == 'pagado' %}
+                                <span class="badge badge-pagado">Pagado</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Cancelado</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if cuenta.venta %}
+                                <a href="{% url 'sales:ticket_html' cuenta.venta.id %}" class="btn btn-sm btn-outline-info" target="_blank"><i class="bi bi-receipt"></i> Ver</a>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if cuenta.abonos.all %}
+                                <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse" data-bs-target="#abonos-{{ cuenta.pk }}">
+                                    {{ cuenta.abonos.count }} abono(s)
+                                </button>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% if cuenta.abonos.all %}
+                    <tr class="abonos-row collapse" id="abonos-{{ cuenta.pk }}" data-parent="{{ cuenta.pk }}">
+                        <td colspan="8" class="bg-light">
+                            <div class="ms-4">
+                                {% for abono in cuenta.abonos.all %}
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>{{ abono.fecha_hora|date:"d/m/Y H:i" }} - {{ abono.usuario.username }}</span>
+                                        <span class="fw-bold">${{ abono.monto|stringformat:'.2f' }}</span>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No hay cuentas registradas.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<script src="/static/js/bootstrap.bundle.min.js"></script>
+<script>
+    const buscador = document.getElementById('buscador-cuenta');
+    const filtroTipo = document.getElementById('filtro-tipo');
+    const filtroEstado = document.getElementById('filtro-estado');
+    const btnLimpiar = document.getElementById('btn-limpiar-filtros');
+    const filas = document.querySelectorAll('tbody tr.cuenta-row');
+    const abonosRows = document.querySelectorAll('tbody tr.abonos-row');
+    const totalBadge = document.querySelector('h4 .badge');
+
+    function filtrar() {
+        const termino = buscador.value.toLowerCase().trim();
+        const tipoVal = filtroTipo.value;
+        const estadoVal = filtroEstado.value;
+
+        let visibles = 0;
+        filas.forEach(f => {
+            const matchTexto = !termino || f.dataset.ref.includes(termino);
+            const matchTipo = !tipoVal || f.dataset.tipo === tipoVal;
+            const matchEstado = !estadoVal || f.dataset.estado === estadoVal;
+            const visible = matchTexto && matchTipo && matchEstado;
+            f.style.display = visible ? '' : 'none';
+            if (visible) visibles++;
+        });
+
+        abonosRows.forEach(r => {
+            const parentVisible = Array.from(filas).some(f =>
+                f.dataset.pk === r.dataset.parent && f.style.display !== 'none'
+            );
+            r.style.display = parentVisible ? '' : 'none';
+        });
+
+        totalBadge.innerText = visibles + ' / {{ total_count }}';
+    }
+
+    buscador.addEventListener('input', filtrar);
+    filtroTipo.addEventListener('change', filtrar);
+    filtroEstado.addEventListener('change', filtrar);
+    btnLimpiar.addEventListener('click', function() {
+        buscador.value = '';
+        filtroTipo.value = '';
+        filtroEstado.value = '';
+        filtrar();
+        buscador.focus();
+    });
+</script>
+</body>
+</html>
